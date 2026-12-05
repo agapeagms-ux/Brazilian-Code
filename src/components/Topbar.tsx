@@ -30,6 +30,7 @@ export function Topbar({
     profile: t.profile,
     settings: t.settings,
     support: t.support,
+    admin: t.admin,
   }
 
   return (

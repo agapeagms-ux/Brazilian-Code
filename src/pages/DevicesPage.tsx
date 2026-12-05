@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpDown, Plus, Search, Smartphone } from 'lucide-react'
+import { DeviceHistoryCard } from '../components/DeviceHistoryCard'
 import { DeviceRow } from '../components/DeviceRow'
 import { getDeviceStatusLabel } from '../i18n/translations'
 import type { TranslationSet } from '../i18n/translations'
-import type { CloudDevice, DeviceStatus, Language } from '../types/database'
+import type { CloudDevice, DeviceEvent, DeviceStatus, Language } from '../types/database'
 
 interface DevicesPageProps {
   devices: CloudDevice[]
+  deviceEvents: DeviceEvent[]
   loading: boolean
   loadFailed: boolean
   language: Language
@@ -27,6 +29,7 @@ const filterStatuses: Array<'all' | DeviceStatus> = [
 
 export function DevicesPage({
   devices,
+  deviceEvents,
   loading,
   loadFailed,
   language,
@@ -169,6 +172,8 @@ export function DevicesPage({
           </div>
         )}
       </section>
+
+      <DeviceHistoryCard events={deviceEvents.slice(0, 15)} language={language} t={t} />
     </>
   )
 }

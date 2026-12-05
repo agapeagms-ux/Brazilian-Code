@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
+  ShieldCheck,
   Smartphone,
   User,
 } from 'lucide-react'
@@ -21,6 +22,7 @@ interface SidebarProps {
   displayName: string
   email: string | null
   isAuthenticated: boolean
+  isAdmin: boolean
   onSignOut: () => void
   t: TranslationSet
 }
@@ -34,6 +36,7 @@ export function Sidebar({
   displayName,
   email,
   isAuthenticated,
+  isAdmin,
   onSignOut,
   t,
 }: SidebarProps) {
@@ -45,6 +48,7 @@ export function Sidebar({
   ]
 
   const secondaryItems: Array<{ id: NavTab; label: string; icon: typeof Settings }> = [
+    ...(isAdmin ? [{ id: 'admin' as NavTab, label: t.admin, icon: ShieldCheck }] : []),
     { id: 'profile', label: t.profile, icon: User },
     { id: 'settings', label: t.settings, icon: Settings },
     { id: 'support', label: t.support, icon: CircleHelp },

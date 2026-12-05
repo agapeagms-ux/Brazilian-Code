@@ -13,6 +13,7 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [demoDisplayName, setDemoDisplayName] = useState('')
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -29,6 +30,7 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
       setSession(nextSession)
       setAuthReady(true)
       if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true)
         window.location.hash = '#settings'
       }
     })
@@ -47,7 +49,7 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
       }
       const { data } = await supabase
         .from('profiles')
-        .select('id, full_name, preferred_language, created_at, updated_at')
+        .select('id, full_name, preferred_language, role, created_at, updated_at')
         .eq('id', session.user.id)
         .maybeSingle()
 
@@ -55,7 +57,10 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
       if (data) {
         const typedProfile = data as Profile
         setProfile(typedProfile)
-        if (onProfileLanguage && (typedProfile.preferred_language === 'pt' || typedProfile.preferred_language === 'en')) {
+        if (
+          onProfileLanguage &&
+          (typedProfile.preferred_language === 'pt' || typedProfile.preferred_language === 'en')
+        ) {
           onProfileLanguage(typedProfile.preferred_language)
         }
       } else {
@@ -77,10 +82,14 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
   const signUp = useCallback(
     async (email: string, password: string, fullName: string): Promise<AuthActionResult> => {
       if (!supabase) return { error: 'Supabase not configured' }
+      const emailRedirectTo = `${window.location.origin}${window.location.pathname}#overview`
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: fullName.trim() } },
+        options: {
+          emailRedirectTo,
+          data: { full_name: fullName.trim() },
+        },
       })
       if (error) return { error: error.message }
       return { error: null, needsEmailConfirmation: !data.session }
@@ -88,10 +97,46 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
     [],
   )
 
+  const resendVerificationEmail = useCallback(async (email: string): Promise<AuthActionResult> => {
+    if (!supabase) return { error: 'Supabase not configured' }
+    const emailRedirectTo = `${window.location.origin}${window.location.pathname}#overview`
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo },
+    })
+    return { error: error ? error.message : null }
+  }, [])
+
   const signOut = useCallback(async () => {
-    if (supabase) await supabase.auth.signOut()
+    if (supabase) await supabase.auth.signOut({ scope: 'local' })
     setSession(null)
     setProfile(null)
+    setIsRecoveryMode(false)
+  }, [])
+
+  const signOutAllDevices = useCallback(async (): Promise<AuthActionResult> => {
+    if (!supabase) {
+      setSession(null)
+      setProfile(null)
+      return { error: null }
+    }
+    const { error } = await supabase.auth.signOut({ scope: 'global' })
+    if (!error) {
+      setSession(null)
+      setProfile(null)
+      setIsRecoveryMode(false)
+    }
+    return { error: error ? error.message : null }
+  }, [])
+
+  const refreshSession = useCallback(async (): Promise<AuthActionResult> => {
+    if (!supabase) return { error: 'Supabase not configured' }
+    const { data, error } = await supabase.auth.refreshSession()
+    if (!error && data.session) {
+      setSession(data.session)
+    }
+    return { error: error ? error.message : null }
   }, [])
 
   const updateProfile = useCallback(
@@ -112,7 +157,7 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
           },
           { onConflict: 'id' },
         )
-        .select('id, full_name, preferred_language, created_at, updated_at')
+        .select('id, full_name, preferred_language, role, created_at, updated_at')
         .single()
 
       if (error) return { error: error.message }
@@ -129,6 +174,9 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
         return { error: 'Supabase not configured' }
       }
       const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (!error) {
+        setIsRecoveryMode(false)
+      }
       return { error: error ? error.message : null }
     },
     [session],
@@ -148,14 +196,23 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
       : '') ||
     demoDisplayName
 
+  const isEmailVerified = Boolean(session?.user.email_confirmed_at)
+  const isAdmin = profile?.role === 'admin'
+
   return {
     session,
     authReady,
     profile,
     displayName,
+    isEmailVerified,
+    isAdmin,
+    isRecoveryMode,
     signIn,
     signUp,
+    resendVerificationEmail,
     signOut,
+    signOutAllDevices,
+    refreshSession,
     updateProfile,
     updatePassword,
     requestPasswordReset,

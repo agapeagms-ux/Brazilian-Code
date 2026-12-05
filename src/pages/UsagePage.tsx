@@ -1,12 +1,19 @@
-import { Activity, Clock3, Zap } from 'lucide-react'
+import { Activity, Clock3, Cpu, Zap } from 'lucide-react'
 import { StatCard } from '../components/StatCard'
 import { formatDateTime, formatMinutes, getSessionStatusLabel } from '../i18n/translations'
 import type { TranslationSet } from '../i18n/translations'
-import type { CloudDevice, DeviceSession, Language, UsageSummary } from '../types/database'
+import type {
+  CloudDevice,
+  DeviceSession,
+  Language,
+  ResourceSample,
+  UsageSummary,
+} from '../types/database'
 
 interface UsagePageProps {
   devices: CloudDevice[]
   sessions: DeviceSession[]
+  resourceSamples: ResourceSample[]
   usageSummary: UsageSummary
   language: Language
   t: TranslationSet
@@ -15,6 +22,7 @@ interface UsagePageProps {
 export function UsagePage({
   devices,
   sessions,
+  resourceSamples,
   usageSummary,
   language,
   t,
@@ -94,6 +102,57 @@ export function UsagePage({
                     </td>
                     <td>{formatDateTime(item.started_at ?? item.created_at, language, '—')}</td>
                     <td>{formatDateTime(item.ended_at, language, '—')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="section-card details-sessions-card">
+        <div className="section-title">
+          <div>
+            <h2>{t.resourcesTableTitle}</h2>
+            <p>{t.resourcesTableEyebrow}</p>
+          </div>
+          <Cpu size={18} className="muted-icon" />
+        </div>
+
+        {resourceSamples.length === 0 ? (
+          <div className="activity-empty">
+            <div className="activity-symbol">
+              <Cpu size={19} />
+            </div>
+            <p>{t.resourcesEmpty}</p>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t.usageColDevice}</th>
+                  <th>{t.resourcesColCpu}</th>
+                  <th>{t.resourcesColRam}</th>
+                  <th>{t.resourcesColStorage}</th>
+                  <th>{t.resourcesColDuration}</th>
+                  <th>{t.resourcesColRecorded}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resourceSamples.map((sample) => (
+                  <tr key={sample.id}>
+                    <td>
+                      <strong>
+                        {(sample.device_id && deviceNameById.get(sample.device_id)) ||
+                          t.unknownDevice}
+                      </strong>
+                    </td>
+                    <td>{sample.cpu_percent}%</td>
+                    <td>{sample.memory_mb} MB</td>
+                    <td>{sample.storage_mb} MB</td>
+                    <td>{sample.duration_seconds}s</td>
+                    <td>{formatDateTime(sample.recorded_at, language, '—')}</td>
                   </tr>
                 ))}
               </tbody>

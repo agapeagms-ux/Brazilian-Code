@@ -2084,6 +2084,118 @@ button:disabled {
   max-width: none;
 }
 
+.strength-box {
+  display: grid;
+  gap: 6px;
+}
+
+.strength-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.strength-bar span {
+  height: 4px;
+  border-radius: 999px;
+  background: #2b2340;
+  transition: background 0.2s ease;
+}
+
+.strength-weak span:first-child {
+  background: var(--red);
+}
+
+.strength-medium span:nth-child(1),
+.strength-medium span:nth-child(2) {
+  background: var(--amber);
+}
+
+.strength-strong span {
+  background: var(--green);
+}
+
+.form-actions-wrap {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-list {
+  margin-top: 16px;
+  display: grid;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.history-info {
+  flex: 1;
+  min-width: 140px;
+  display: grid;
+  gap: 3px;
+}
+
+.history-info strong {
+  font-size: 12px;
+}
+
+.history-info small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.history-time {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.history-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.history-created {
+  color: #80dfb4;
+  border-color: #27664c;
+  background: #0c8c551c;
+}
+
+.history-renamed {
+  color: #93c5fd;
+  border-color: #27538a;
+  background: #2563eb1c;
+}
+
+.history-status_changed {
+  color: #fcd34d;
+  border-color: #7c5b1a;
+  background: #d977061c;
+}
+
+.history-deleted {
+  color: #fca5a5;
+  border-color: #7f2930;
+  background: #dc26261c;
+}
+
 .spinner {
   width: 24px;
   height: 24px;

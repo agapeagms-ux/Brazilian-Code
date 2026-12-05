@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, CheckCircle2, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Mail } from 'lucide-react'
 import { Brand } from '../components/Brand'
 import { LanguageToggle } from '../components/LanguageToggle'
 import type { TranslationSet } from '../i18n/translations'
@@ -21,7 +21,19 @@ interface AuthPageProps {
     fullName: string,
   ) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>
   onResetPassword: (email: string) => Promise<{ error: string | null }>
+  onResendVerification: (email: string) => Promise<{ error: string | null }>
   t: TranslationSet
+}
+
+function getPasswordStrength(value: string): 'weak' | 'medium' | 'strong' {
+  if (value.length < 6) return 'weak'
+  let score = 0
+  if (value.length >= 8) score += 1
+  if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1
+  if (/\d/.test(value)) score += 1
+  if (/[^A-Za-z0-9]/.test(value)) score += 1
+  if (score >= 3) return 'strong'
+  return 'medium'
 }
 
 export function AuthPage({
@@ -34,14 +46,19 @@ export function AuthPage({
   onSignIn,
   onSignUp,
   onResetPassword,
+  onResendVerification,
   t,
 }: AuthPageProps) {
   const [mode, setMode] = useState<'login' | 'signup' | 'reset'>(initialMode)
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [emailValue, setEmailValue] = useState('')
   const [passwordValue, setPasswordValue] = useState('')
+  const [confirmValue, setConfirmValue] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
 
   useEffect(() => {
     setMode(initialMode)
@@ -49,16 +66,22 @@ export function AuthPage({
     setNotice('')
   }, [initialMode])
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setTimeout(() => setResendCooldown((prev) => prev - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendCooldown])
+
   function switchMode(nextMode: 'login' | 'signup' | 'reset') {
     setMode(nextMode)
     setError('')
     setNotice('')
+    setConfirmValue('')
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    setBusy(true)
     setError('')
     setNotice('')
 
@@ -66,6 +89,23 @@ export function AuthPage({
     const email = String(form.get('email') ?? '').trim()
     const password = String(form.get('password') ?? '')
     const name = String(form.get('name') ?? '').trim()
+
+    if (mode === 'signup') {
+      if (name.length < 2) {
+        setError(t.nameTooShort)
+        return
+      }
+      if (password.length < 6) {
+        setError(t.passwordTooShort)
+        return
+      }
+      if (password !== confirmValue) {
+        setError(t.passwordMismatch)
+        return
+      }
+    }
+
+    setBusy(true)
 
     if (mode === 'reset') {
       const result = await onResetPassword(email)
@@ -82,6 +122,9 @@ export function AuthPage({
       const result = await onSignIn(email, password)
       if (result.error) {
         setError(mapAuthErrorMessage(result.error, t))
+        if (result.error.toLowerCase().includes('email not confirmed')) {
+          setPendingVerifyEmail(email)
+        }
       }
     } else {
       const result = await onSignUp(email, password, name)
@@ -89,9 +132,24 @@ export function AuthPage({
         setError(mapAuthErrorMessage(result.error, t))
       } else if (result.needsEmailConfirmation) {
         setNotice(t.signUpSuccess)
+        setPendingVerifyEmail(email)
       }
     }
     setBusy(false)
+  }
+
+  async function handleResend() {
+    if (!pendingVerifyEmail || resendCooldown > 0 || busy) return
+    setBusy(true)
+    setError('')
+    const result = await onResendVerification(pendingVerifyEmail)
+    setBusy(false)
+    if (result.error) {
+      setError(mapAuthErrorMessage(result.error, t))
+      return
+    }
+    setNotice(t.resendVerificationSent)
+    setResendCooldown(60)
   }
 
   const headingTitle =
@@ -100,6 +158,13 @@ export function AuthPage({
   const submitLabel =
     mode === 'login' ? t.signIn : mode === 'signup' ? t.createAccount : t.sendResetLink
   const hasMinLength = passwordValue.length >= 6
+  const strength = getPasswordStrength(passwordValue)
+  const strengthLabel =
+    strength === 'strong'
+      ? t.passwordStrengthStrong
+      : strength === 'medium'
+        ? t.passwordStrengthMedium
+        : t.passwordStrengthWeak
 
   return (
     <div className="auth-screen">
@@ -138,6 +203,7 @@ export function AuthPage({
                     name="name"
                     autoComplete="name"
                     required
+                    minLength={2}
                     placeholder={t.namePlaceholder}
                     disabled={busy}
                   />
@@ -151,6 +217,8 @@ export function AuthPage({
                   type="email"
                   autoComplete="email"
                   required
+                  value={emailValue}
+                  onChange={(event) => setEmailValue(event.target.value)}
                   placeholder={t.emailPlaceholder}
                   disabled={busy}
                 />
@@ -192,16 +260,56 @@ export function AuthPage({
                     </button>
                   </div>
                   {mode === 'signup' && (
-                    <span className={`password-rule ${hasMinLength ? 'password-rule-ok' : ''}`}>
-                      <CheckCircle2 size={13} />
-                      {hasMinLength ? t.passwordRuleStrong : t.passwordRuleLength}
-                    </span>
+                    <div className="strength-box">
+                      <div className={`strength-bar strength-${strength}`}>
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                      <span className={`password-rule ${hasMinLength ? 'password-rule-ok' : ''}`}>
+                        <CheckCircle2 size={13} />
+                        {passwordValue.length > 0
+                          ? `${t.passwordStrengthLabel}: ${strengthLabel}`
+                          : t.passwordRuleLength}
+                      </span>
+                    </div>
                   )}
+                </label>
+              )}
+
+              {mode === 'signup' && (
+                <label>
+                  {t.confirmPasswordSignup}
+                  <input
+                    name="confirmPassword"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    minLength={6}
+                    required
+                    value={confirmValue}
+                    onChange={(event) => setConfirmValue(event.target.value)}
+                    placeholder={t.passwordPlaceholder}
+                    disabled={busy}
+                  />
                 </label>
               )}
 
               {error && <p className="form-error">{error}</p>}
               {notice && <p className="form-notice">{notice}</p>}
+
+              {pendingVerifyEmail && (
+                <button
+                  type="button"
+                  className="button button-ghost full"
+                  onClick={handleResend}
+                  disabled={busy || resendCooldown > 0}
+                >
+                  <Mail size={15} />
+                  {resendCooldown > 0
+                    ? `${t.resendVerificationWait} ${resendCooldown}s`
+                    : t.resendVerification}
+                </button>
+              )}
 
               <button type="submit" className="button button-primary full" disabled={busy}>
                 {busy ? t.signing : submitLabel}

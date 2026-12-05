@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Activity, ArrowRight, Settings, ShieldCheck, Smartphone, User } from 'lucide-react'
+import {
+  Activity,
+  ArrowRight,
+  CheckCircle2,
+  Mail,
+  Settings,
+  ShieldCheck,
+  Smartphone,
+  User,
+} from 'lucide-react'
 import { formatDateTime } from '../i18n/translations'
 import type { TranslationSet } from '../i18n/translations'
 import type { Language, NavTab } from '../types/database'
@@ -10,6 +19,10 @@ interface ProfilePageProps {
   email: string | null
   userId: string | null
   accountCreatedAt: string | null
+  profileUpdatedAt: string | null
+  lastSignInAt: string | null
+  isEmailVerified: boolean
+  isAdmin: boolean
   isCloudMode: boolean
   devicesCount: number
   sessionsCount: number
@@ -18,6 +31,7 @@ interface ProfilePageProps {
     fullName: string,
     preferredLanguage: Language,
   ) => Promise<{ error: string | null }>
+  onResendVerification: (email: string) => Promise<{ error: string | null }>
   onNavigate: (tab: NavTab) => void
   t: TranslationSet
 }
@@ -27,11 +41,16 @@ export function ProfilePage({
   email,
   userId,
   accountCreatedAt,
+  profileUpdatedAt,
+  lastSignInAt,
+  isEmailVerified,
+  isAdmin,
   isCloudMode,
   devicesCount,
   sessionsCount,
   language,
   onSaveProfile,
+  onResendVerification,
   onNavigate,
   t,
 }: ProfilePageProps) {
@@ -39,6 +58,8 @@ export function ProfilePage({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [resending, setResending] = useState(false)
+  const [verifyNotice, setVerifyNotice] = useState('')
 
   useEffect(() => {
     setNameInput(displayName)
@@ -62,6 +83,17 @@ export function ProfilePage({
       return
     }
     setSuccess(isCloudMode ? t.profileSaved : t.profileSavedDemo)
+  }
+
+  async function handleResend() {
+    if (!email || resending) return
+    setResending(true)
+    setVerifyNotice('')
+    const result = await onResendVerification(email)
+    setResending(false)
+    if (!result.error) {
+      setVerifyNotice(t.resendVerificationSent)
+    }
   }
 
   return (
@@ -88,9 +120,19 @@ export function ProfilePage({
           <div>
             <h2>{displayName || t.guestUser}</h2>
             <p>{email ?? t.demoAccount}</p>
-            <span className="plan-badge plan-badge-accent">
-              {isCloudMode ? t.accountModeCloud : t.accountModeDemo}
-            </span>
+            <div className="badge-row">
+              <span className="plan-badge plan-badge-accent">
+                {isAdmin ? t.roleAdmin : t.roleUser}
+              </span>
+              {isCloudMode && (
+                <span
+                  className={`status-pill ${isEmailVerified ? 'status-online' : 'status-stopping'}`}
+                >
+                  <CheckCircle2 size={12} />
+                  {isEmailVerified ? t.emailVerifiedBadge : t.emailPendingBadge}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -165,16 +207,47 @@ export function ProfilePage({
               <dd className="mono">{userId ?? 'demo-local'}</dd>
             </div>
             <div>
+              <dt>{t.accountRoleLabel}</dt>
+              <dd>{isAdmin ? t.roleAdmin : t.roleUser}</dd>
+            </div>
+            <div>
+              <dt>{t.emailVerificationLabel}</dt>
+              <dd>
+                {isCloudMode
+                  ? isEmailVerified
+                    ? t.emailVerifiedBadge
+                    : t.emailPendingBadge
+                  : t.demoAccount}
+              </dd>
+            </div>
+            <div>
               <dt>{t.accountCreatedLabel}</dt>
               <dd>{formatDateTime(accountCreatedAt, language, '—')}</dd>
             </div>
             <div>
-              <dt>{t.statPlan}</dt>
-              <dd>{t.statPlanValue}</dd>
+              <dt>{t.lastSignInLabel}</dt>
+              <dd>{formatDateTime(lastSignInAt, language, '—')}</dd>
+            </div>
+            <div>
+              <dt>{t.profileUpdatedLabel}</dt>
+              <dd>{formatDateTime(profileUpdatedAt, language, '—')}</dd>
             </div>
           </dl>
 
-          <div className="form-actions">
+          {verifyNotice && <p className="form-notice">{verifyNotice}</p>}
+
+          <div className="form-actions form-actions-wrap">
+            {isCloudMode && !isEmailVerified && email && (
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => void handleResend()}
+                disabled={resending}
+              >
+                <Mail size={15} />
+                {t.resendVerification}
+              </button>
+            )}
             <button
               type="button"
               className="button button-ghost"

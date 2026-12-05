@@ -9,6 +9,7 @@ const VALID_TABS: readonly NavTab[] = [
   'profile',
   'settings',
   'support',
+  'admin',
 ]
 
 export interface RouteState {

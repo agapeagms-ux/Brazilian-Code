@@ -12,6 +12,7 @@ import { useHashRoute } from './hooks/useHashRoute'
 import { useLanguage } from './hooks/useLanguage'
 import { translations } from './i18n/translations'
 import { isSupabaseConfigured } from './lib/supabase'
+import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DeviceDetailsPage } from './pages/DeviceDetailsPage'
 import { DevicesPage } from './pages/DevicesPage'
@@ -41,9 +42,15 @@ function App() {
     authReady,
     profile,
     displayName,
+    isEmailVerified,
+    isAdmin,
+    isRecoveryMode,
     signIn,
     signUp,
+    resendVerificationEmail,
     signOut,
+    signOutAllDevices,
+    refreshSession,
     updateProfile,
     updatePassword,
     requestPasswordReset,
@@ -52,6 +59,10 @@ function App() {
   const {
     devices,
     sessions,
+    deviceEvents,
+    provisioningJobs,
+    resourceSamples,
+    realtimeLive,
     loading: loadingDevices,
     loadFailed,
     isCloudMode,
@@ -96,6 +107,7 @@ function App() {
       profile: t.profile,
       settings: t.settings,
       support: t.support,
+      admin: t.admin,
     }
     document.title = `${tabTitles[activeTab]} · Brazilian Cloud`
   }, [publicRoute, activeTab, t])
@@ -144,6 +156,7 @@ function App() {
         onSignIn={signIn}
         onSignUp={signUp}
         onResetPassword={requestPasswordReset}
+        onResendVerification={resendVerificationEmail}
         t={t}
       />
     )
@@ -181,7 +194,17 @@ function App() {
 
   async function handleSignOut() {
     await signOut()
+    setNotice(t.signOutNotice)
     navigatePublic('home')
+  }
+
+  async function handleSignOutAll() {
+    const result = await signOutAllDevices()
+    if (!result.error) {
+      setNotice(t.signOutAllNotice)
+      navigatePublic('home')
+    }
+    return result
   }
 
   return (
@@ -195,6 +218,7 @@ function App() {
         displayName={displayName}
         email={email}
         isAuthenticated={Boolean(session)}
+        isAdmin={isAdmin}
         onSignOut={handleSignOut}
         t={t}
       />
@@ -258,17 +282,23 @@ function App() {
             <DeviceDetailsPage
               device={selectedDevice}
               sessions={sessions}
+              deviceEvents={deviceEvents}
+              provisioningJobs={provisioningJobs}
+              realtimeLive={realtimeLive}
+              accessToken={session?.access_token ?? null}
               language={language}
               t={t}
               onBack={() => navigateTab('devices')}
               onRename={setRenameTarget}
               onDelete={setDeleteTarget}
+              onNotify={setNotice}
             />
           )}
 
           {activeTab === 'devices' && !selectedDeviceId && (
             <DevicesPage
               devices={devices}
+              deviceEvents={deviceEvents}
               loading={loadingDevices}
               loadFailed={loadFailed}
               language={language}
@@ -284,6 +314,7 @@ function App() {
             <UsagePage
               devices={devices}
               sessions={sessions}
+              resourceSamples={resourceSamples}
               usageSummary={usageSummary}
               language={language}
               t={t}
@@ -298,11 +329,16 @@ function App() {
               email={email}
               userId={session?.user.id ?? null}
               accountCreatedAt={profile?.created_at ?? session?.user.created_at ?? null}
+              profileUpdatedAt={profile?.updated_at ?? null}
+              lastSignInAt={session?.user.last_sign_in_at ?? null}
+              isEmailVerified={isEmailVerified}
+              isAdmin={isAdmin}
               isCloudMode={isCloudMode}
               devicesCount={devices.length}
               sessionsCount={sessions.length}
               language={language}
               onSaveProfile={updateProfile}
+              onResendVerification={resendVerificationEmail}
               onNavigate={navigateTab}
               t={t}
             />
@@ -313,12 +349,31 @@ function App() {
               displayName={displayName}
               userId={session?.user.id ?? null}
               accountCreatedAt={profile?.created_at ?? session?.user.created_at ?? null}
+              lastSignInAt={session?.user.last_sign_in_at ?? null}
+              sessionExpiresAt={session?.expires_at ?? null}
+              authProvider={
+                typeof session?.user.app_metadata?.provider === 'string'
+                  ? session.user.app_metadata.provider
+                  : null
+              }
               isCloudMode={isCloudMode}
+              isRecoveryMode={isRecoveryMode}
               language={language}
               onChangeLanguage={setLanguage}
               onSaveLanguage={updateProfile}
+              onRefreshSession={refreshSession}
               onUpdatePassword={updatePassword}
               onSignOut={handleSignOut}
+              onSignOutAll={handleSignOutAll}
+              t={t}
+            />
+          )}
+
+          {activeTab === 'admin' && (
+            <AdminPage
+              isAdmin={isAdmin}
+              isCloudMode={isCloudMode}
+              language={language}
               t={t}
             />
           )}
