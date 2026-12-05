@@ -25,9 +25,12 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
       setSession(data.session)
       setAuthReady(true)
     })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession)
       setAuthReady(true)
+      if (event === 'PASSWORD_RECOVERY') {
+        window.location.hash = '#settings'
+      }
     })
     return () => {
       mounted = false
@@ -131,6 +134,13 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
     [session],
   )
 
+  const requestPasswordReset = useCallback(async (email: string): Promise<AuthActionResult> => {
+    if (!supabase) return { error: 'Supabase not configured' }
+    const redirectTo = `${window.location.origin}${window.location.pathname}#settings`
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+    return { error: error ? error.message : null }
+  }, [])
+
   const displayName =
     profile?.full_name ||
     (typeof session?.user.user_metadata?.full_name === 'string'
@@ -148,5 +158,6 @@ export function useAuth(onProfileLanguage?: (language: Language) => void) {
     signOut,
     updateProfile,
     updatePassword,
+    requestPasswordReset,
   }
 }

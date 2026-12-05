@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, Sparkles, X } from 'lucide-react'
 import { AddDeviceModal } from './components/AddDeviceModal'
 import { DeleteDeviceModal } from './components/DeleteDeviceModal'
 import { DeviceDetailsModal } from './components/DeviceDetailsModal'
+import { MobileBottomNav } from './components/MobileBottomNav'
 import { RenameDeviceModal } from './components/RenameDeviceModal'
 import { Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
 import { useAuth } from './hooks/useAuth'
 import { useDevices } from './hooks/useDevices'
+import { useHashRoute } from './hooks/useHashRoute'
 import { useLanguage } from './hooks/useLanguage'
 import { translations } from './i18n/translations'
 import { isSupabaseConfigured } from './lib/supabase'
@@ -17,11 +19,13 @@ import { OverviewPage } from './pages/OverviewPage'
 import { PlansPage } from './pages/PlansPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SupportPage } from './pages/SupportPage'
+import { UsagePage } from './pages/UsagePage'
 import type { CloudDevice, NavTab } from './types/database'
 
 function App() {
   const { language, setLanguage } = useLanguage()
   const t = translations[language]
+  const { activeTab, navigate } = useHashRoute()
 
   const {
     session,
@@ -33,6 +37,7 @@ function App() {
     signOut,
     updateProfile,
     updatePassword,
+    requestPasswordReset,
   } = useAuth(setLanguage)
 
   const {
@@ -48,7 +53,6 @@ function App() {
     deleteDevice,
   } = useDevices(session)
 
-  const [activeTab, setActiveTab] = useState<NavTab>('overview')
   const [mobileNav, setMobileNav] = useState(false)
   const [notice, setNotice] = useState('')
 
@@ -56,6 +60,24 @@ function App() {
   const [detailsDevice, setDetailsDevice] = useState<CloudDevice | null>(null)
   const [renameTarget, setRenameTarget] = useState<CloudDevice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CloudDevice | null>(null)
+
+  useEffect(() => {
+    const tabTitles: Record<NavTab, string> = {
+      overview: t.overview,
+      devices: t.devices,
+      usage: t.usage,
+      plans: t.plans,
+      settings: t.settings,
+      support: t.support,
+    }
+    document.title = `${tabTitles[activeTab]} · Brazilian Cloud`
+  }, [activeTab, t])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 6000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   if (!authReady) {
     return (
@@ -75,6 +97,7 @@ function App() {
         onChangeLanguage={setLanguage}
         onSignIn={signIn}
         onSignUp={signUp}
+        onResetPassword={requestPasswordReset}
         t={t}
       />
     )
@@ -111,7 +134,7 @@ function App() {
     <div className="app-shell">
       <Sidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={navigate}
         mobileOpen={mobileNav}
         onCloseMobile={() => setMobileNav(false)}
         displayName={displayName}
@@ -127,7 +150,7 @@ function App() {
           language={language}
           onChangeLanguage={setLanguage}
           onOpenMobileMenu={() => setMobileNav(true)}
-          onOpenProfile={() => setActiveTab('settings')}
+          onOpenProfile={() => navigate('settings')}
           avatarInitial={avatarInitial}
           t={t}
         />
@@ -169,7 +192,7 @@ function App() {
               language={language}
               t={t}
               onAddDevice={() => setShowAddModal(true)}
-              onNavigate={setActiveTab}
+              onNavigate={navigate}
               onDetails={setDetailsDevice}
               onRename={setRenameTarget}
               onDelete={setDeleteTarget}
@@ -226,6 +249,8 @@ function App() {
           </footer>
         </div>
       </main>
+
+      <MobileBottomNav activeTab={activeTab} onSelectTab={navigate} t={t} />
 
       {showAddModal && (
         <AddDeviceModal

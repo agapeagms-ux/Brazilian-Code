@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Cloud, X } from 'lucide-react'
 import { formatDateTime } from '../i18n/translations'
 import type { TranslationSet } from '../i18n/translations'
@@ -12,6 +13,14 @@ interface DeviceDetailsModalProps {
 }
 
 export function DeviceDetailsModal({ device, language, t, onClose }: DeviceDetailsModalProps) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   return (
     <div
       className="modal-backdrop"

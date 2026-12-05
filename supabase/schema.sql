@@ -54,30 +54,30 @@ alter table public.sessions enable row level security;
 drop policy if exists "Users can read own profile" on public.profiles;
 create policy "Users can read own profile"
   on public.profiles for select
-  using (auth.uid() = id);
+  using ((select auth.uid()) = id);
 
 drop policy if exists "Users can insert own profile" on public.profiles;
 create policy "Users can insert own profile"
   on public.profiles for insert
-  with check (auth.uid() = id);
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
   on public.profiles for update
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- Devices RLS
 drop policy if exists "Users can read own devices" on public.devices;
 create policy "Users can read own devices"
   on public.devices for select
-  using (auth.uid() = owner_id);
+  using ((select auth.uid()) = owner_id);
 
 drop policy if exists "Users can create own devices" on public.devices;
 create policy "Users can create own devices"
   on public.devices for insert
   with check (
-    auth.uid() = owner_id
+    (select auth.uid()) = owner_id
     and status = 'offline'
     and provider_instance_id is null
   );
@@ -85,30 +85,30 @@ create policy "Users can create own devices"
 drop policy if exists "Users can update own device names" on public.devices;
 create policy "Users can update own device names"
   on public.devices for update
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
 
 drop policy if exists "Users can delete own devices" on public.devices;
 create policy "Users can delete own devices"
   on public.devices for delete
-  using (auth.uid() = owner_id);
+  using ((select auth.uid()) = owner_id);
 
 -- Sessions RLS (read-only for browser clients; mutations handled by trusted backend)
 drop policy if exists "Users can read own sessions" on public.sessions;
 create policy "Users can read own sessions"
   on public.sessions for select
-  using (auth.uid() = owner_id);
+  using ((select auth.uid()) = owner_id);
 
 -- Prevent authenticated browser clients from altering server-managed device fields.
 -- Trusted backend requests using service_role bypass this check.
 create or replace function public.protect_device_server_fields()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 begin
-  if auth.role() = 'authenticated' then
+  if (select auth.role()) = 'authenticated' then
     if new.owner_id is distinct from old.owner_id
       or new.status is distinct from old.status
       or new.provider_instance_id is distinct from old.provider_instance_id
@@ -163,3 +163,7 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.protect_device_server_fields() from public, anon, authenticated;
+revoke all on function public.set_profiles_updated_at() from public, anon, authenticated;

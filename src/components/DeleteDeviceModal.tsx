@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Trash2, X } from 'lucide-react'
 import type { TranslationSet } from '../i18n/translations'
 import type { CloudDevice } from '../types/database'
@@ -13,6 +13,14 @@ interface DeleteDeviceModalProps {
 export function DeleteDeviceModal({ device, t, onClose, onConfirm }: DeleteDeviceModalProps) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !deleting) onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose, deleting])
 
   async function handleConfirm() {
     if (deleting) return
