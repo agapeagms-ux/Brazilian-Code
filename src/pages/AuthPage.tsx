@@ -1,0 +1,145 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { Brand } from '../components/Brand'
+import { LanguageToggle } from '../components/LanguageToggle'
+import type { TranslationSet } from '../i18n/translations'
+import type { Language } from '../types/database'
+
+interface AuthPageProps {
+  language: Language
+  onChangeLanguage: (language: Language) => void
+  onSignIn: (email: string, password: string) => Promise<{ error: string | null }>
+  onSignUp: (
+    email: string,
+    password: string,
+    fullName: string,
+  ) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>
+  t: TranslationSet
+}
+
+export function AuthPage({
+  language,
+  onChangeLanguage,
+  onSignIn,
+  onSignUp,
+  t,
+}: AuthPageProps) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') ?? '').trim()
+    const password = String(form.get('password') ?? '')
+    const name = String(form.get('name') ?? '').trim()
+
+    const result =
+      mode === 'login' ? await onSignIn(email, password) : await onSignUp(email, password, name)
+
+    if (result.error) {
+      setError(result.error || t.authError)
+    } else if (mode === 'signup' && result.needsEmailConfirmation) {
+      setNotice(t.signUpSuccess)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-glow" aria-hidden="true" />
+      <div className="auth-card">
+        <Brand tagline={t.brandTagline} />
+
+        <div className="auth-heading">
+          <span className="eyebrow">{t.authEyebrow}</span>
+          <h1>{mode === 'login' ? t.login : t.signup}</h1>
+          <p>{t.authSubtitle}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="auth-form">
+          {mode === 'signup' && (
+            <label>
+              {t.name}
+              <input
+                name="name"
+                autoComplete="name"
+                required
+                placeholder={t.namePlaceholder}
+                disabled={busy}
+              />
+            </label>
+          )}
+
+          <label>
+            {t.email}
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder={t.emailPlaceholder}
+              disabled={busy}
+            />
+          </label>
+
+          <label>
+            {t.password}
+            <div className="password-input-wrap">
+              <input
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={6}
+                required
+                placeholder={t.passwordPlaceholder}
+                disabled={busy}
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? t.hidePassword : t.showPassword}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </label>
+
+          {error && <p className="form-error">{error}</p>}
+          {notice && <p className="form-notice">{notice}</p>}
+
+          <button type="submit" className="button button-primary full" disabled={busy}>
+            {busy ? t.signing : mode === 'login' ? t.signIn : t.createAccount}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {mode === 'login' ? t.noAccount : t.haveAccount}{' '}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setMode(mode === 'login' ? 'signup' : 'login')
+              setError('')
+              setNotice('')
+            }}
+          >
+            {mode === 'login' ? t.signup : t.login}
+          </button>
+        </p>
+
+        <LanguageToggle language={language} onChange={onChangeLanguage} ariaLabel={t.language} />
+      </div>
+    </div>
+  )
+}
