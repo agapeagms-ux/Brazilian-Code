@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Search, Smartphone } from 'lucide-react'
+import { ArrowUpDown, Plus, Search, Smartphone } from 'lucide-react'
 import { DeviceRow } from '../components/DeviceRow'
 import { getDeviceStatusLabel } from '../i18n/translations'
 import type { TranslationSet } from '../i18n/translations'
@@ -38,16 +38,23 @@ export function DevicesPage({
 }: DevicesPageProps) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | DeviceStatus>('all')
+  const [sortBy, setSortBy] = useState<'newest' | 'name'>('newest')
 
   const filteredDevices = useMemo(() => {
     const normalized = query.trim().toLowerCase()
-    return devices.filter((device) => {
+    const matched = devices.filter((device) => {
       const matchesStatus = statusFilter === 'all' || device.status === statusFilter
       const matchesQuery =
         !normalized || device.display_name.toLowerCase().includes(normalized)
       return matchesStatus && matchesQuery
     })
-  }, [devices, query, statusFilter])
+    return [...matched].sort((a, b) => {
+      if (sortBy === 'name') {
+        return a.display_name.localeCompare(b.display_name)
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    })
+  }, [devices, query, statusFilter, sortBy])
 
   const hasFilters = query.trim().length > 0 || statusFilter !== 'all'
 
@@ -78,20 +85,32 @@ export function DevicesPage({
             />
           </div>
 
-          <div className="filter-pills" role="group">
-            {filterStatuses.map((status) => {
-              const active = statusFilter === status
-              return (
-                <button
-                  key={status}
-                  type="button"
-                  className={`filter-pill ${active ? 'active' : ''}`}
-                  onClick={() => setStatusFilter(status)}
-                >
-                  {status === 'all' ? t.filterAll : getDeviceStatusLabel(status, t)}
-                </button>
-              )
-            })}
+          <div className="toolbar-right">
+            <div className="filter-pills" role="group">
+              {filterStatuses.map((status) => {
+                const active = statusFilter === status
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    className={`filter-pill ${active ? 'active' : ''}`}
+                    onClick={() => setStatusFilter(status)}
+                  >
+                    {status === 'all' ? t.filterAll : getDeviceStatusLabel(status, t)}
+                  </button>
+                )
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="button button-ghost button-compact"
+              onClick={() => setSortBy((prev) => (prev === 'newest' ? 'name' : 'newest'))}
+              title={t.sortLabel}
+            >
+              <ArrowUpDown size={14} />
+              {sortBy === 'newest' ? t.sortNewest : t.sortName}
+            </button>
           </div>
         </div>
 

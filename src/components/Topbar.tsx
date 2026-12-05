@@ -27,6 +27,7 @@ export function Topbar({
     devices: t.devices,
     usage: t.usage,
     plans: t.plans,
+    profile: t.profile,
     settings: t.settings,
     support: t.support,
   }
@@ -55,8 +56,8 @@ export function Topbar({
           type="button"
           className="avatar avatar-small avatar-button"
           onClick={onOpenProfile}
-          title={t.settings}
-          aria-label={t.settings}
+          title={t.profile}
+          aria-label={t.profile}
         >
           {avatarInitial}
         </button>

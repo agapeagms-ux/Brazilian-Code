@@ -6,6 +6,7 @@ import {
   LogOut,
   Settings,
   Smartphone,
+  User,
 } from 'lucide-react'
 import type { TranslationSet } from '../i18n/translations'
 import type { NavTab } from '../types/database'
@@ -14,6 +15,7 @@ import { Brand } from './Brand'
 interface SidebarProps {
   activeTab: NavTab
   onSelectTab: (tab: NavTab) => void
+  onGoHome: () => void
   mobileOpen: boolean
   onCloseMobile: () => void
   displayName: string
@@ -26,6 +28,7 @@ interface SidebarProps {
 export function Sidebar({
   activeTab,
   onSelectTab,
+  onGoHome,
   mobileOpen,
   onCloseMobile,
   displayName,
@@ -42,6 +45,7 @@ export function Sidebar({
   ]
 
   const secondaryItems: Array<{ id: NavTab; label: string; icon: typeof Settings }> = [
+    { id: 'profile', label: t.profile, icon: User },
     { id: 'settings', label: t.settings, icon: Settings },
     { id: 'support', label: t.support, icon: CircleHelp },
   ]
@@ -57,7 +61,17 @@ export function Sidebar({
     <>
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-brand">
-          <Brand tagline={t.brandTagline} />
+          <button
+            type="button"
+            className="brand-home-button"
+            onClick={() => {
+              onGoHome()
+              onCloseMobile()
+            }}
+            title={t.homeLink}
+          >
+            <Brand tagline={t.brandTagline} />
+          </button>
         </div>
 
         <div className="workspace-label">{t.workspaceLabel}</div>
@@ -105,8 +119,8 @@ export function Sidebar({
             <button
               type="button"
               className="user-card-trigger"
-              onClick={() => handleSelect('settings')}
-              title={t.settings}
+              onClick={() => handleSelect('profile')}
+              title={t.profile}
             >
               <div className="avatar">{avatarInitial}</div>
               <div className="user-meta">

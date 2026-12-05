@@ -28,7 +28,13 @@ export function DeviceRow({
       </div>
 
       <div className="device-info">
-        <strong>{device.display_name}</strong>
+        <button
+          type="button"
+          className="device-name-link"
+          onClick={() => onDetails(device)}
+        >
+          {device.display_name}
+        </button>
         <small>
           {t.deviceSubLabel} · {formatDateTime(device.created_at, language, '—')}
         </small>

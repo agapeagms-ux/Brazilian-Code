@@ -1,4 +1,4 @@
-import { Cpu, HardDrive, Info, Smartphone, Wifi } from 'lucide-react'
+import { CheckCircle2, Cpu, HardDrive, Info, Smartphone, Wifi } from 'lucide-react'
 import type { TranslationSet } from '../i18n/translations'
 
 interface PlansPageProps {
@@ -18,6 +18,7 @@ export function PlansPage({ t }: PlansPageProps) {
       memory: '2 GB / 2 vCPU',
       storage: '16 GB',
       afk: t.planSpecAfkLimited,
+      priority: t.plansStandard,
     },
     {
       id: 'starter',
@@ -30,6 +31,7 @@ export function PlansPage({ t }: PlansPageProps) {
       memory: '4 GB / 4 vCPU',
       storage: '32 GB',
       afk: t.planSpecAfkVal,
+      priority: t.plansStandard,
     },
     {
       id: 'gamer',
@@ -42,6 +44,7 @@ export function PlansPage({ t }: PlansPageProps) {
       memory: '6 GB / 4 vCPU',
       storage: '64 GB',
       afk: t.planSpecAfkVal,
+      priority: t.plansHigh,
     },
     {
       id: 'pro',
@@ -54,6 +57,7 @@ export function PlansPage({ t }: PlansPageProps) {
       memory: '8 GB / 6 vCPU',
       storage: '128 GB',
       afk: t.planSpecAfkVal,
+      priority: t.plansDedicated,
     },
   ]
 
@@ -77,7 +81,10 @@ export function PlansPage({ t }: PlansPageProps) {
 
       <section className="plans-grid">
         {tiers.map((tier) => (
-          <article key={tier.id} className={`plan-card ${tier.highlighted ? 'plan-card-featured' : ''}`}>
+          <article
+            key={tier.id}
+            className={`plan-card ${tier.highlighted ? 'plan-card-featured' : ''}`}
+          >
             <div className="plan-card-head">
               <span className={`plan-badge ${tier.highlighted ? 'plan-badge-accent' : ''}`}>
                 {tier.badge}
@@ -119,6 +126,76 @@ export function PlansPage({ t }: PlansPageProps) {
             </button>
           </article>
         ))}
+      </section>
+
+      <section className="section-card plans-compare-card">
+        <div className="section-title">
+          <div>
+            <h2>{t.plansCompareTitle}</h2>
+            <p>{t.plansCompareEyebrow}</p>
+          </div>
+        </div>
+
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{t.plansCompareFeature}</th>
+                {tiers.map((tier) => (
+                  <th key={tier.id}>{tier.name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{t.planSpecDevices}</td>
+                {tiers.map((tier) => (
+                  <td key={tier.id}>
+                    <strong>{tier.devices}</strong>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td>{t.planSpecMemory}</td>
+                {tiers.map((tier) => (
+                  <td key={tier.id}>{tier.memory}</td>
+                ))}
+              </tr>
+              <tr>
+                <td>{t.planSpecStorage}</td>
+                {tiers.map((tier) => (
+                  <td key={tier.id}>{tier.storage}</td>
+                ))}
+              </tr>
+              <tr>
+                <td>{t.plansCompareWebAccess}</td>
+                {tiers.map((tier) => (
+                  <td key={tier.id}>
+                    <span className="compare-check">
+                      <CheckCircle2 size={14} /> {t.plansYes}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td>{t.plansCompareRls}</td>
+                {tiers.map((tier) => (
+                  <td key={tier.id}>
+                    <span className="compare-check">
+                      <CheckCircle2 size={14} /> {t.plansYes}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td>{t.plansComparePriority}</td>
+                {tiers.map((tier) => (
+                  <td key={tier.id}>{tier.priority}</td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </>
   )

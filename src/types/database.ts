@@ -5,8 +5,11 @@ export type NavTab =
   | 'devices'
   | 'usage'
   | 'plans'
+  | 'profile'
   | 'settings'
   | 'support'
+
+export type PublicRoute = 'home' | 'login' | 'signup'
 
 export type DeviceStatus =
   | 'offline'

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, Sparkles, X } from 'lucide-react'
 import { AddDeviceModal } from './components/AddDeviceModal'
 import { DeleteDeviceModal } from './components/DeleteDeviceModal'
-import { DeviceDetailsModal } from './components/DeviceDetailsModal'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { RenameDeviceModal } from './components/RenameDeviceModal'
 import { Sidebar } from './components/Sidebar'
@@ -14,9 +13,12 @@ import { useLanguage } from './hooks/useLanguage'
 import { translations } from './i18n/translations'
 import { isSupabaseConfigured } from './lib/supabase'
 import { AuthPage } from './pages/AuthPage'
+import { DeviceDetailsPage } from './pages/DeviceDetailsPage'
 import { DevicesPage } from './pages/DevicesPage'
+import { LandingPage } from './pages/LandingPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PlansPage } from './pages/PlansPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SupportPage } from './pages/SupportPage'
 import { UsagePage } from './pages/UsagePage'
@@ -25,7 +27,14 @@ import type { CloudDevice, NavTab } from './types/database'
 function App() {
   const { language, setLanguage } = useLanguage()
   const t = translations[language]
-  const { activeTab, navigate } = useHashRoute()
+  const {
+    publicRoute,
+    activeTab,
+    selectedDeviceId,
+    navigateTab,
+    navigatePublic,
+    navigateDevice,
+  } = useHashRoute()
 
   const {
     session,
@@ -57,21 +66,39 @@ function App() {
   const [notice, setNotice] = useState('')
 
   const [showAddModal, setShowAddModal] = useState(false)
-  const [detailsDevice, setDetailsDevice] = useState<CloudDevice | null>(null)
   const [renameTarget, setRenameTarget] = useState<CloudDevice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CloudDevice | null>(null)
 
+  const selectedDevice = selectedDeviceId
+    ? devices.find((device) => device.id === selectedDeviceId) ?? null
+    : null
+
   useEffect(() => {
+    if (session && (publicRoute === 'login' || publicRoute === 'signup')) {
+      navigateTab('overview')
+    }
+  }, [session, publicRoute, navigateTab])
+
+  useEffect(() => {
+    if (publicRoute === 'home') {
+      document.title = 'Brazilian Cloud — Cloud Phone Android'
+      return
+    }
+    if (publicRoute === 'login' || publicRoute === 'signup') {
+      document.title = `${publicRoute === 'login' ? t.login : t.signup} · Brazilian Cloud`
+      return
+    }
     const tabTitles: Record<NavTab, string> = {
       overview: t.overview,
       devices: t.devices,
       usage: t.usage,
       plans: t.plans,
+      profile: t.profile,
       settings: t.settings,
       support: t.support,
     }
     document.title = `${tabTitles[activeTab]} · Brazilian Cloud`
-  }, [activeTab, t])
+  }, [publicRoute, activeTab, t])
 
   useEffect(() => {
     if (!notice) return
@@ -90,11 +117,30 @@ function App() {
     )
   }
 
-  if (isSupabaseConfigured && !session) {
+  if (publicRoute === 'home') {
     return (
-      <AuthPage
+      <LandingPage
         language={language}
         onChangeLanguage={setLanguage}
+        isAuthenticated={Boolean(session)}
+        isSupabaseConfigured={isSupabaseConfigured}
+        onGoLogin={() => navigatePublic('login')}
+        onGoSignup={() => navigatePublic('signup')}
+        onOpenDashboard={() => navigateTab('overview')}
+        t={t}
+      />
+    )
+  }
+
+  if (publicRoute === 'login' || publicRoute === 'signup' || (isSupabaseConfigured && !session)) {
+    return (
+      <AuthPage
+        initialMode={publicRoute === 'signup' ? 'signup' : 'login'}
+        language={language}
+        isSupabaseConfigured={isSupabaseConfigured}
+        onChangeLanguage={setLanguage}
+        onBackHome={() => navigatePublic('home')}
+        onOpenDemo={() => navigateTab('overview')}
         onSignIn={signIn}
         onSignUp={signUp}
         onResetPassword={requestPasswordReset}
@@ -126,21 +172,30 @@ function App() {
     const result = await deleteDevice(deviceId)
     if (result.ok) {
       setNotice(t.deviceDeleted)
+      if (selectedDeviceId === deviceId) {
+        navigateTab('devices')
+      }
     }
     return result
+  }
+
+  async function handleSignOut() {
+    await signOut()
+    navigatePublic('home')
   }
 
   return (
     <div className="app-shell">
       <Sidebar
         activeTab={activeTab}
-        onSelectTab={navigate}
+        onSelectTab={navigateTab}
+        onGoHome={() => navigatePublic('home')}
         mobileOpen={mobileNav}
         onCloseMobile={() => setMobileNav(false)}
         displayName={displayName}
         email={email}
         isAuthenticated={Boolean(session)}
-        onSignOut={signOut}
+        onSignOut={handleSignOut}
         t={t}
       />
 
@@ -150,7 +205,7 @@ function App() {
           language={language}
           onChangeLanguage={setLanguage}
           onOpenMobileMenu={() => setMobileNav(true)}
-          onOpenProfile={() => navigate('settings')}
+          onOpenProfile={() => navigateTab('profile')}
           avatarInitial={avatarInitial}
           t={t}
         />
@@ -192,14 +247,26 @@ function App() {
               language={language}
               t={t}
               onAddDevice={() => setShowAddModal(true)}
-              onNavigate={navigate}
-              onDetails={setDetailsDevice}
+              onNavigate={navigateTab}
+              onDetails={(device) => navigateDevice(device.id)}
               onRename={setRenameTarget}
               onDelete={setDeleteTarget}
             />
           )}
 
-          {activeTab === 'devices' && (
+          {activeTab === 'devices' && selectedDeviceId && (
+            <DeviceDetailsPage
+              device={selectedDevice}
+              sessions={sessions}
+              language={language}
+              t={t}
+              onBack={() => navigateTab('devices')}
+              onRename={setRenameTarget}
+              onDelete={setDeleteTarget}
+            />
+          )}
+
+          {activeTab === 'devices' && !selectedDeviceId && (
             <DevicesPage
               devices={devices}
               loading={loadingDevices}
@@ -207,7 +274,7 @@ function App() {
               language={language}
               t={t}
               onAddDevice={() => setShowAddModal(true)}
-              onDetails={setDetailsDevice}
+              onDetails={(device) => navigateDevice(device.id)}
               onRename={setRenameTarget}
               onDelete={setDeleteTarget}
             />
@@ -225,18 +292,33 @@ function App() {
 
           {activeTab === 'plans' && <PlansPage t={t} />}
 
-          {activeTab === 'settings' && (
-            <SettingsPage
+          {activeTab === 'profile' && (
+            <ProfilePage
               displayName={displayName}
               email={email}
               userId={session?.user.id ?? null}
               accountCreatedAt={profile?.created_at ?? session?.user.created_at ?? null}
               isCloudMode={isCloudMode}
+              devicesCount={devices.length}
+              sessionsCount={sessions.length}
+              language={language}
+              onSaveProfile={updateProfile}
+              onNavigate={navigateTab}
+              t={t}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsPage
+              displayName={displayName}
+              userId={session?.user.id ?? null}
+              accountCreatedAt={profile?.created_at ?? session?.user.created_at ?? null}
+              isCloudMode={isCloudMode}
               language={language}
               onChangeLanguage={setLanguage}
-              onSaveProfile={updateProfile}
+              onSaveLanguage={updateProfile}
               onUpdatePassword={updatePassword}
-              onSignOut={signOut}
+              onSignOut={handleSignOut}
               t={t}
             />
           )}
@@ -250,22 +332,13 @@ function App() {
         </div>
       </main>
 
-      <MobileBottomNav activeTab={activeTab} onSelectTab={navigate} t={t} />
+      <MobileBottomNav activeTab={activeTab} onSelectTab={navigateTab} t={t} />
 
       {showAddModal && (
         <AddDeviceModal
           t={t}
           onClose={() => setShowAddModal(false)}
           onSubmit={handleCreateDevice}
-        />
-      )}
-
-      {detailsDevice && (
-        <DeviceDetailsModal
-          device={detailsDevice}
-          language={language}
-          t={t}
-          onClose={() => setDetailsDevice(null)}
         />
       )}
 

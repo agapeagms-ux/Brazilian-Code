@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { KeyRound, LogOut, ShieldCheck, User } from 'lucide-react'
+import { Globe2, KeyRound, LogOut, ShieldCheck } from 'lucide-react'
 import { LanguageToggle } from '../components/LanguageToggle'
 import { formatDateTime } from '../i18n/translations'
 import type { TranslationSet } from '../i18n/translations'
@@ -8,13 +8,12 @@ import type { Language } from '../types/database'
 
 interface SettingsPageProps {
   displayName: string
-  email: string | null
   userId: string | null
   accountCreatedAt: string | null
   isCloudMode: boolean
   language: Language
   onChangeLanguage: (language: Language) => void
-  onSaveProfile: (
+  onSaveLanguage: (
     fullName: string,
     preferredLanguage: Language,
   ) => Promise<{ error: string | null }>
@@ -25,21 +24,19 @@ interface SettingsPageProps {
 
 export function SettingsPage({
   displayName,
-  email,
   userId,
   accountCreatedAt,
   isCloudMode,
   language,
   onChangeLanguage,
-  onSaveProfile,
+  onSaveLanguage,
   onUpdatePassword,
   onSignOut,
   t,
 }: SettingsPageProps) {
-  const [nameInput, setNameInput] = useState(displayName)
-  const [savingProfile, setSavingProfile] = useState(false)
-  const [profileError, setProfileError] = useState('')
-  const [profileSuccess, setProfileSuccess] = useState('')
+  const [savingLang, setSavingLang] = useState(false)
+  const [langError, setLangError] = useState('')
+  const [langSuccess, setLangSuccess] = useState('')
 
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -47,26 +44,22 @@ export function SettingsPage({
   const [passwordError, setPasswordError] = useState('')
   const [passwordSuccess, setPasswordSuccess] = useState('')
 
-  useEffect(() => {
-    setNameInput(displayName)
-  }, [displayName])
-
-  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveLanguage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (savingProfile) return
+    if (savingLang) return
 
-    setSavingProfile(true)
-    setProfileError('')
-    setProfileSuccess('')
+    setSavingLang(true)
+    setLangError('')
+    setLangSuccess('')
 
-    const result = await onSaveProfile(nameInput, language)
-    setSavingProfile(false)
+    const result = await onSaveLanguage(displayName, language)
+    setSavingLang(false)
 
     if (result.error) {
-      setProfileError(result.error)
+      setLangError(result.error)
       return
     }
-    setProfileSuccess(isCloudMode ? t.profileSaved : t.profileSavedDemo)
+    setLangSuccess(isCloudMode ? t.preferencesSaved : t.preferencesSavedDemo)
   }
 
   async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
@@ -112,29 +105,13 @@ export function SettingsPage({
         <section className="section-card">
           <div className="section-title">
             <div>
-              <h2>{t.profileCardTitle}</h2>
-              <p>{t.profileCardEyebrow}</p>
+              <h2>{t.preferencesCardTitle}</h2>
+              <p>{t.preferencesCardEyebrow}</p>
             </div>
-            <User size={18} className="muted-icon" />
+            <Globe2 size={18} className="muted-icon" />
           </div>
 
-          <form className="settings-form" onSubmit={handleProfileSubmit}>
-            <label>
-              {t.displayNameLabel}
-              <input
-                value={nameInput}
-                onChange={(event) => setNameInput(event.target.value)}
-                placeholder={t.displayNamePlaceholder}
-                maxLength={60}
-                disabled={savingProfile}
-              />
-            </label>
-
-            <label>
-              {t.accountEmailLabel}
-              <input value={email ?? t.demoAccount} disabled readOnly />
-            </label>
-
+          <form className="settings-form" onSubmit={handleSaveLanguage}>
             <div className="settings-inline-row">
               <span>{t.preferredLanguageLabel}</span>
               <LanguageToggle
@@ -144,12 +121,12 @@ export function SettingsPage({
               />
             </div>
 
-            {profileError && <p className="form-error">{profileError}</p>}
-            {profileSuccess && <p className="form-notice">{profileSuccess}</p>}
+            {langError && <p className="form-error">{langError}</p>}
+            {langSuccess && <p className="form-notice">{langSuccess}</p>}
 
             <div className="form-actions">
-              <button type="submit" className="button button-primary" disabled={savingProfile}>
-                {savingProfile ? t.saving : t.saveProfile}
+              <button type="submit" className="button button-primary" disabled={savingLang}>
+                {savingLang ? t.saving : t.savePreferences}
               </button>
             </div>
           </form>
